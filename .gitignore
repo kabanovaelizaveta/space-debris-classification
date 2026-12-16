@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local notes for the AI assistant
+CLAUDE.md
+.claude/
+
+# LaTeX build files (report.pdf itself is handed in)
+report/*.aux
+report/*.log
+report/*.out
+report/*.synctex.gz
+report/*.synctex(busy)
+report/*.fls
+report/*.fdb_latexmk

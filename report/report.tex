@@ -1,0 +1,523 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+
+% figures are read straight from the figures/ folder that the scripts write to
+\graphicspath{{../figures/}}
+
+% figures and tables are numbered by section, e.g. \qnum{2.2a} before \caption
+\newcommand{\qnum}[1]{\renewcommand{\thefigure}{#1}\renewcommand{\thetable}{#1}}
+
+\title{Classifying Space Objects from Their Orbits}
+\author{Yelizaveta}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+% ======================================================================
+\section*{Step 1}
+
+\subsection*{1.1}
+
+The learning set has 3,463 objects: 2,077 in the training set, 691 in the validation
+set and 695 in the test set (a 60/20/20 split). The classes are only slightly
+imbalanced (Fig.~\ref{fig:1.1}). In the training set, ``fragment'' is the most frequent
+class (606 objects, 29.2\,\%) and ``active payload'' the least frequent (421, 20.3\,\%).
+
+\begin{figure}[ht]
+  \centering
+  \qnum{1.1}
+  \includegraphics[width=\textwidth]{1.1.png}
+  \caption{Number of objects of each class in the training and validation sets.}
+  \label{fig:1.1}
+\end{figure}
+
+A majority-class baseline predicts ``fragment'' for every object. On the validation set
+its accuracy is 0.279 and its balanced accuracy is 0.250.
+
+The series have no missing or infinite values. No daily value of $a$ is more than
+1\,km away from the median of its five neighbours, so $a$ has no isolated outliers.
+
+\subsection*{1.2}
+
+Figure~\ref{fig:1.2a} shows $a$, $e$ and $\beta$ for three random training objects of
+each class. Active payloads show a slow fall, then a jump of about 1\,km when the engine
+fires (a re-boost). The other classes only fall. $e$ is constant for each object and
+shows no pattern by class. $\beta$ is noisy, but highest for fragments.
+
+\begin{figure}[ht]
+  \centering
+  \qnum{1.2a}
+  \includegraphics[width=0.7\textwidth]{1.2a.png}
+  \caption{$a$ (relative to day 0), $e$ and $\beta$ against the day for three random
+  training objects of each class.}
+  \label{fig:1.2a}
+\end{figure}
+
+From each series I compute the mean of $a$, the decay rate (least-squares slope of $a$
+against the day, in m/day), the number of re-boosts and the mean of $\beta$. A re-boost
+is a day on which $a$ rises by more than a threshold. The daily rises of $a$
+(Fig.~\ref{fig:1.2b}) form two groups with nothing in between: noise up to 0.314\,km in
+every class, and re-boosts from 0.496\,km, mostly in active payloads. I set the
+threshold in the middle of the gap, at 0.4\,km; any value from 0.32 to 0.49\,km gives
+the same counts.
+
+\begin{figure}[ht]
+  \centering
+  \qnum{1.2b}
+  \includegraphics[width=0.7\textwidth]{1.2b.png}
+  \caption{Daily rises of $a$ by class. Dashed line: re-boost threshold.}
+  \label{fig:1.2b}
+\end{figure}
+
+\begin{table}[ht]
+  \centering
+  \qnum{1.2}
+  \caption{Median feature values by class.}
+  \label{tab:1.2}
+  \begin{tabular}{lcccc}
+    \toprule
+    Class & Mean $a$ [km] & Decay rate [m/day] & Re-boosts & Mean $\beta$ [m$^2$/kg] \\
+    \midrule
+    active payload & 6901 & $-0.72$ & 5 & 0.021 \\
+    dead payload   & 6898 & $-47.1$ & 0 & 0.022 \\
+    rocket body    & 7094 & $-2.36$ & 0 & 0.031 \\
+    fragment       & 7071 & $-21.4$ & 0 & 0.174 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:1.2} and Fig.~\ref{fig:1.2c} show which classes each feature separates.
+The re-boosts separate active payloads from the rest (median 5 against 0), since only a
+working satellite has an engine. The decay rate separates active from dead payloads:
+both fly at about 520\,km, but they fall by 0.7 and 47\,m/day, because the re-boosts
+make up for the decay. The mean $\beta$ separates fragments (0.17\,m$^2$/kg) from the
+rest (0.02--0.03), as they are light with a large surface. The mean $a$ separates
+rocket bodies and fragments (about 700\,km) from payloads (about 520\,km). No single
+feature separates all four classes.
+
+\begin{figure}[ht]
+  \centering
+  \qnum{1.2c}
+  \includegraphics[width=\textwidth]{1.2c.png}
+  \caption{The four features of the labelled objects against each other, by class.}
+  \label{fig:1.2c}
+\end{figure}
+
+\subsection*{1.3}
+
+In the histograms (Fig.~\ref{fig:1.3}) each class has one main peak, and some also have a small peak where another class has its main one. I call
+an object a candidate for a wrong label if its feature lies in the main range of another
+class and its own class cannot have that value.
+
+Only the re-boosts and $\beta$ give such rules. The altitudes and the decay rates of the
+classes overlap. Active payloads with
+re-boosts fall at most 3.89\,m/day, so an active payload that falls faster has no
+re-boost and is already caught by the first rule below.
+
+\begin{figure}[ht]
+  \centering
+  \qnum{1.3}
+  \includegraphics[width=\textwidth]{1.3.png}
+  \caption{Histograms of the four features by class. Dashed lines: the thresholds of
+  the rules.}
+  \label{fig:1.3}
+\end{figure}
+
+For $\beta$ (Fig.~\ref{fig:1.3}(d)) the peaks of fragments and of the other classes
+overlap, so there is no clean gap as for the re-boosts. To place the border, I count the
+fragments and the other objects in each bin of $\beta$. Below 0.057 the other classes
+outnumber the fragments, above 0.067 the fragments outnumber them, and the bin
+0.057--0.067 holds 23 of each. I put the border at 0.06.
+
+My rules are:
+\begin{itemize}
+  \item an active payload with no re-boost (67 objects);
+  \item a dead payload, rocket body or fragment with at least one re-boost (57);
+  \item a fragment with $\beta < 0.06$\,m$^2$/kg (81);
+  \item any other class with $\beta > 0.06$\,m$^2$/kg (107).
+\end{itemize}
+Counting each object once, I find 275 candidates, 0.0993 of the 2,768 labelled objects.
+Any drag border from 0.05 to 0.08 gives 275--302 candidates, about 10\,\%.
+
+Not every candidate has a wrong label. 22 of the 67 active payloads with no re-boost fly
+at 691--889\,km, above all active payloads with re-boosts (450--580\,km), and fall no
+faster than them, so their labels may be right.
+
+\subsection*{1.4}
+
+I reshape the series of each object into one row of 384 numbers: the 128 values
+of $a$, then of $e$, then of $\beta$. I standardise every column with the mean and
+standard deviation of the training set only. I keep
+every object and its label, including the candidates of 1.3.
+
+% ======================================================================
+\section*{Step 2}
+
+\subsection*{2.1}
+
+I train a logistic-regression classifier with an L2 penalty and balanced class
+weights on the inputs of 1.4, for $C = 10^{-4}, \dots, 10^{2}$ (Fig.~\ref{fig:2.1}).
+
+\begin{figure}[ht]
+  \centering
+  \qnum{2.1}
+  \includegraphics[width=0.7\textwidth]{2.1.png}
+  \caption{Balanced accuracy on the training and validation sets against $C$. Dashed
+  line: $C = 1$.}
+  \label{fig:2.1}
+\end{figure}
+
+For small $C$ the strong penalty keeps the weights small, so the model has high
+bias and underfits: both curves are close and low (0.64 at $C = 10^{-4}$). As $C$
+grows, the bias falls and both curves rise up to $C = 1$. Above it the variance
+grows: the training accuracy keeps rising, to 0.882 at $C = 100$, but the
+validation accuracy falls, to 0.805, so the model overfits. I choose $C = 1$, which
+has the highest validation balanced accuracy, 0.836.
+\subsection*{2.2}
+
+The weights on $a(t)$ at $C = 1$ (Fig.~\ref{fig:2.2a}) are close to straight lines in the day. Only for active payloads do the weights rise, from $-1.10$
+on day 0 to $+1.42$ on day 127, while for the other classes they fall.
+
+\begin{figure}[ht]
+  \centering
+  \qnum{2.2a}
+  \includegraphics[width=0.7\textwidth]{2.2a.png}
+  \caption{Weights on the standardised $a(t)$ at $C = 1$, one line per class.}
+  \label{fig:2.2a}
+\end{figure}
+
+For active payloads the weights are negative on the early days and positive on the
+late ones, so $\sum_t w(t)\,a(t)$ is roughly the late values of $a$ minus the early
+ones: how much $a$ changed over the 128 days. So it resembles the decay rate. For the
+other classes the line falls, so the sum is the same with the opposite sign.
+I check it on the training objects: its correlation with the decay rate is $-0.982$
+for the dead-payload weights (Fig.~\ref{fig:2.2b}(a)), $+0.882$ for active payloads and
+$-0.878$ for fragments.
+
+The rocket-body weights are the exception: they change least with the day (range
+0.46, against 1.25--2.61 for the others) and add up to $+1.09$, so their sum measures
+the level of $a$ and correlates with the mean $a$ instead (0.916,
+Fig.~\ref{fig:2.2b}(b)).
+
+So the model found the decay rate by itself, the feature that separates active from
+dead payloads in step 1.
+
+\begin{figure}[ht]
+  \centering
+  \qnum{2.2b}
+  \includegraphics[width=\textwidth]{2.2b.png}
+  \caption{$\sum_t w(t)\,a(t)$ for the training objects with the dead-payload weights
+  against the decay rate (a) and with the rocket-body weights against the mean $a$ (b).}
+  \label{fig:2.2b}
+\end{figure}
+\subsection*{2.3}
+
+I write the loss $J$ (class-weighted mean cross-entropy plus the L2 penalty $\|W\|^2/(2CN)$) and its gradient myself. At the minimum $\theta^\star$ from
+\texttt{LogisticRegression}, the largest component of the gradient is
+$2.0\times10^{-8}$ at $C = 0.01$ and $6.9\times10^{-8}$ at $C = 1$.
+
+\begin{table}[ht]
+  \centering
+  \qnum{2.3}
+  \caption{Minimum of the loss, largest curvature, condition number, and $J - J^\star$
+  after 5000 steps of gradient descent from $\theta = 0$.}
+  \label{tab:2.3}
+  \begin{tabular}{lcc}
+    \toprule
+                                          & $C = 0.01$             & $C = 1$ \\
+    \midrule
+    $J^\star$                             & 0.8447                 & 0.6290 \\
+    $L$                                   & 43.8                   & 27.1 \\
+    $\kappa = L/\lambda$                  & 910                    & 56300 \\
+    $J - J^\star$, $\eta = 1/L$           & $1.56\times10^{-7}$    & 0.0909 \\
+    $J - J^\star$, $\eta = 2.5/L$         & --                     & 0.311 \\
+    $J - J^\star$, Nesterov, $\eta = 1/L$ & --                     & $-2.27\times10^{-12}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+$\kappa$ is much larger at $C = 1$, because the penalty is weaker.
+So at $C = 1$ gradient descent is still far from the minimum after 5000 steps (Table~\ref{tab:2.3}).
+
+With $\eta = 2.5/L$, gradient descent does not converge.
+$J - J^\star$ goes up and down at every step, between about 0.31 and 0.41
+(Fig.~\ref{fig:2.3a}(b)), and ends more than three times higher than with $\eta = 1/L$.
+
+Nesterov's momentum with $\theta = 0.9916$ solves the problem. $J - J^\star$ 
+reaches zero at step 2963 (Fig.~\ref{fig:2.3a}(a)). After that it stays at
+$-2.27\times10^{-12}$, slightly below $J^\star$ of the library solver.
+So gradient descent is too slow for $C = 1$ and momentum is needed.
+
+\begin{figure}[ht]
+  \centering
+  \qnum{2.3a}
+  \includegraphics[width=\textwidth]{2.3a.png}
+  \caption{$J - J^\star$ at $C = 1$: (a) all 5000 steps; (b) the last 50 steps.}
+  \label{fig:2.3a}
+\end{figure}
+\subsection*{2.4}
+
+I predict the class of every test object with the model of 2.1 at $C = 1$ and save
+the predictions in \texttt{outputs/test\_predictions\_linear.csv}.
+
+% ======================================================================
+\section*{Step 3}
+
+\subsection*{3.1}
+
+I train two networks (\texttt{MLPClassifier}) on the inputs of 1.4, with hidden
+layers of 256 and 128 ReLU units, Adam, mini-batches of 200 and learning rate
+$10^{-3}$: one without weight decay and one with $\alpha = 1$. Both use the same
+seed, so they start from the same weights and see the mini-batches in the same order. I call \texttt{partial\_fit} once per epoch for 2000 epochs and every
+10 epochs record the training accuracy, the validation balanced accuracy
+(Fig.~\ref{fig:3.1}(a, b)), and the cross-entropy loss on both sets
+(Fig.~\ref{fig:3.1}(c, d)). At the last epoch the training
+accuracy is 0.980 without weight decay and 0.909 with it.
+
+\begin{figure}[ht]
+  \centering
+  \qnum{3.1}
+  \includegraphics[width=\textwidth]{3.1.png}
+  \caption{(a) Training accuracy, (b) validation balanced accuracy, and cross-entropy
+  loss on the (c) training and (d) validation sets, every 10 epochs. Dashed lines:
+  the epoch of the highest validation balanced accuracy.}
+  \label{fig:3.1}
+\end{figure}
+\subsection*{3.2}
+
+The network without weight decay overfits the label noise.
+
+At the last epoch the training accuracy with weight decay is 0.909, close to one minus
+the fraction of candidates of 1.3, 0.901 (0.898 for the training objects). So this
+network does not learn the labels of the candidates. Without weight decay the training
+accuracy is 0.980, so the network has memorised the wrong labels.
+
+The highest validation balanced accuracy is 0.876 at epoch 350 without weight decay
+and 0.886 at epoch 630 with it (dashed lines in Fig.~\ref{fig:3.1}(b, d)). After
+these epochs both curves fall by about the same amount, to means of 0.842 and
+0.854, and then stay flat. So the validation accuracy alone does not show which
+network overfits, and I look at the validation loss (Fig.~\ref{fig:3.1}(d)). Without
+weight decay it is lowest at epoch 60 (0.702) and then rises, from 1.017 at epoch 350
+to 1.865 at the last epoch. The network does not make more mistakes, but it puts more
+and more probability on the wrong class.
+With weight decay the loss stays at about 0.6 (0.616 at epoch 630, 0.597 at the last
+epoch), so weight decay stops the network from fitting the wrong labels.
+\subsection*{3.3}
+
+Over the last 500 epochs the mean validation balanced accuracy is 0.859 for the
+network with weight decay and 0.841 without it. The
+linear classifier of 2.1 at $C = 1$ gets 0.836. So the network with weight decay is
+better by only about 0.02, and the network without weight decay is about as good as
+the linear classifier.
+
+\subsection*{3.4}
+
+The network with weight decay misclassifies 270 labelled objects (190 training, 80
+validation), and 205 of them are candidates of 1.3. Figure~\ref{fig:3.4} shows their
+step-1 features beside all objects with the same label. Most of them break a rule of
+1.3: all 59 misclassified active payloads have no re-boost, almost all misclassified
+fragments have the low drag of payloads and rocket bodies, and most dead payloads and
+rocket bodies predicted as active payloads have re-boosts.
+
+I decide with the rules of 1.3. If an object breaks a rule for its label in the file
+but no rule for the predicted class, its features fit the prediction, so the label is
+wrong. This gives 201 objects, which I list in \path{outputs/suspect_labels.csv} with the
+predicted class as the correct one. For 65 objects the features fit the label in the file, so I count them
+as model errors. 4 objects fit neither the label nor the prediction, so I do not
+list them.
+
+The network predicts 37 dead payloads as rocket bodies and 22 rocket bodies as dead
+payloads, and none of them is in my list: the rules of 1.3 cannot separate these two
+classes, as neither has re-boosts and their drag is similar.
+
+\begin{figure}[ht]
+  \centering
+  \qnum{3.4}
+  \includegraphics[width=\textwidth]{3.4.png}
+  \caption{Step-1 features of the objects misclassified by the network with weight
+  decay (points, coloured by the predicted class), beside all labelled objects with the
+  same label in the file (boxes), one row per label.}
+  \label{fig:3.4}
+\end{figure}
+
+\subsection*{3.5}
+
+I save the predictions of the network with weight decay in
+\path{outputs/test_predictions_network.csv}. They agree with the linear classifier
+of 2.4 on 0.894 of the test objects. Where the two disagree (74 objects), the network
+mostly fits the rules of 1.3 (Fig.~\ref{fig:3.5}): 26 of the 27 objects that only the
+linear classifier calls active payloads have no re-boost, and all 13 that it calls dead
+payloads and the network calls fragments have high drag.
+
+\begin{figure}[ht]
+  \centering
+  \qnum{3.5}
+  \includegraphics[width=0.8\textwidth]{3.5.png}
+  \caption{Mean drag of the 74 test objects where the two models disagree, grouped by
+  their predictions.}
+  \label{fig:3.5}
+\end{figure}
+
+% ======================================================================
+\section*{Step 4}
+
+\subsection*{4.1}
+
+The first principal component explains 0.984 of the variance of the centred $a(t)$
+(Fig.~\ref{fig:4.1}(a)). It is a near-straight rising line, so the coordinate of an
+object along it is in effect the slope of $a(t)$: its correlation with the decay rate
+of step 1 is 1.00 over all objects, and at most 0.31 in absolute value
+with the other features (Fig.~\ref{fig:4.1}(b)).
+
+\begin{figure}[ht]
+  \centering
+  \qnum{4.1}
+  \includegraphics[width=\textwidth]{4.1.png}
+  \caption{(a) The first three principal components of the centred $a(t)$ against the
+  day. (b) Score of each object along the first component against its decay rate.}
+  \label{fig:4.1}
+\end{figure}
+
+\subsection*{4.2}
+
+In the t-SNE embedding of the principal components (Fig.~\ref{fig:4.2}(a)), fragments and rocket bodies form their own groups, but active and dead payloads
+are mixed. With the features (b), every class has its own region and the classes mix
+much less, so the features separate the classes better. The mean fraction of the
+10 nearest neighbours with the same label is 0.773 for the features and 0.637 for
+the components.
+
+The difference comes from the payloads: for active and dead payloads it is 0.418 and
+0.435 with the components, against 0.798 and 0.742 with the features. Active and dead payloads
+have almost the same mean $a$ and $\beta$, and differ in the re-boosts and the decay
+rate (Table~\ref{tab:1.2}). The features include both, but the 10 components mix the
+two classes.
+
+\begin{figure}[ht]
+  \centering
+  \qnum{4.2}
+  \includegraphics[width=\textwidth]{4.2.png}
+  \caption{t-SNE embeddings from (a) the first 10 principal components of the inputs
+  and (b) the four standardised features, coloured by the label (grey: test objects).}
+  \label{fig:4.2}
+\end{figure}
+
+\subsection*{4.3}
+
+The Gaussian mixture agrees with the labels about twice as well as k-means, on both
+inputs (Table~\ref{tab:4.3}). The BIC selects 11 components for the
+principal components and 12 for the features
+(Fig.~\ref{fig:4.3b}). Both are more than four. For the features the lowest value is
+at the end of the range, but the BIC is almost the same from 9 to 12.
+
+\begin{table}[ht]
+  \centering
+  \qnum{4.3}
+  \caption{ARI of four clusters against the labels, and the number of
+  components of the Gaussian mixture with the lowest BIC.}
+  \label{tab:4.3}
+  \begin{tabular}{lccc}
+    \toprule
+    Input & k-means & Gaussian mixture & Lowest BIC \\
+    \midrule
+    10 principal components & 0.247 & 0.455 & 11 \\
+    4 features              & 0.216 & 0.453 & 12 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The two Gaussian mixtures have the same index but make different mistakes
+(Fig.~\ref{fig:4.3a}). With the principal components, active and dead payloads share
+one cluster. With the features, 500 active payloads get their own cluster, but most
+rocket bodies share a cluster with part of the fragments. k-means separates the
+classes worse on both inputs: it puts most active and dead payloads in one cluster,
+and most rocket bodies with many fragments in another.
+
+One class needs more than one Gaussian. With the features, most components
+selected by the BIC lie inside one class,
+and active payloads and fragments split into several components
+(Fig.~\ref{fig:4.3c}(b)). With the principal components, active
+and dead payloads stay mixed even with 11 components (Fig.~\ref{fig:4.3c}(a)).
+
+\begin{figure}[ht]
+  \centering
+  \qnum{4.3a}
+  \includegraphics[width=\textwidth]{4.3a.png}
+  \caption{Labels against the four clusters of each input and method. Colour: fraction
+  of the class in the cluster; number: objects.}
+  \label{fig:4.3a}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \qnum{4.3b}
+  \includegraphics[width=0.8\textwidth]{4.3b.png}
+  \caption{BIC of Gaussian mixtures with 2 to 12 components. Dashed line: four
+  classes; dotted line: the lowest BIC.}
+  \label{fig:4.3b}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \qnum{4.3c}
+  \includegraphics[width=\textwidth]{4.3c.png}
+  \caption{The t-SNE maps of Fig.~\ref{fig:4.2} coloured by the components with the
+  lowest BIC.}
+  \label{fig:4.3c}
+\end{figure}
+
+\subsection*{4.4}
+
+I use the inclination $i$. Figure~\ref{fig:4.4a} shows the orbital elements of six
+fragments over the year. The semi-major axis falls (the atmosphere), $\Omega$ and
+$\omega$ turn at a steady rate (the bulge), and $M$ changes too fast to follow. Only
+$e$ and $i$ stay constant. Four of the six fragments have almost the same $i$ but
+different $e$.
+
+The BIC is lowest for three components: 3.1, against 250.4 for two and 9.1 for four
+(Fig.~\ref{fig:4.4b}). One breakup with a non-Gaussian spread can
+be fitted by two neighbouring Gaussians that overlap into one peak with no gap, so I
+merge two neighbouring components if $|\mu_1 - \mu_2| < \sigma_1 + \sigma_2$. No pair
+is that close: the means are 5.83 and 13.73~deg apart, against 0.26 and 0.21~deg for
+the sums of the standard deviations. The third component holds one object, ID 82357,
+so I leave it out as a wrong label. So there were two breakups, with 62 and 60
+fragments.
+
+Breakup 1 follows its Gaussian (Fig.~\ref{fig:4.4c}). Breakup 2 has a narrower peak and a tail towards larger $i$ (69.8 to
+70.2~deg), so its spread is not quite Gaussian, but the BIC does not split it.
+
+\begin{figure}[ht]
+  \centering
+  \qnum{4.4a}
+  \includegraphics[width=\textwidth]{4.4a.png}
+  \caption{Orbital elements of six random fragments over the year.}
+  \label{fig:4.4a}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \qnum{4.4b}
+  \includegraphics[width=0.55\textwidth]{4.4b.png}
+  \caption{BIC of Gaussian mixtures with 1 to 5 components on the median inclination
+  of the fragments.}
+  \label{fig:4.4b}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \qnum{4.4c}
+  \includegraphics[width=\textwidth]{4.4c.png}
+  \caption{(a) Median inclination of the fragments by component; grey: the object left
+  out. (b, c) Each breakup zoomed in, with the Gaussian of its component.}
+  \label{fig:4.4c}
+\end{figure}
+
+% ======================================================================
+
+\end{document}

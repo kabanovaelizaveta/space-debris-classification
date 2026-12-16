@@ -1,0 +1,9 @@
+# keep line endings consistent between Windows and the check script
+*.py   text eol=lf
+*.md   text eol=lf
+*.txt  text eol=lf
+*.csv  text eol=lf
+*.npz  binary
+*.xlsx binary
+*.png  binary
+*.pdf  binary
